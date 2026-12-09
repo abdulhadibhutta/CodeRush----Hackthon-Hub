@@ -2,8 +2,12 @@ import socket
 import ipaddress
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
 from sqlalchemy import text
 
+from app.api.forms import router as forms_router
 from app.core.config import settings
 from app.db.database import Base, engine
 from app.models import User, Contest
@@ -26,6 +30,20 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(contests_router)
 app.include_router(registrations_router)
+app.include_router(forms_router)
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError
+):
+    return JSONResponse(
+        status_code=400,
+        content={
+            "detail": "Invalid input",
+            "errors": exc.errors()
+        }
+    )
 
 
 # Get server IP address for the incoming client connection
