@@ -1,23 +1,22 @@
 import socket
 
-SERVER_HOST = input("Enter server IP address (127.0.0.1 for same computer): ")
+SERVER_HOST = input("Enter server IP address: ")
 PORT = 9000
 
 try:
-    # Create TCP socket
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
-    # Connect to the server
     client_socket.connect((SERVER_HOST, PORT))
 
     print("Connected to server successfully!")
 
-    # Receive response from server
+    message = "Hello from CodeRush client"
+    client_socket.sendall(message.encode())
+
     response = client_socket.recv(1024).decode()
 
-    print(f"Connection Type: {response}")
+    print(f"Server Response: {response}")
 
-    # Close connection
     client_socket.close()
 
 except ConnectionRefusedError:
