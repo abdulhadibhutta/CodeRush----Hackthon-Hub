@@ -110,3 +110,23 @@ def create_access_token(user_id: int) -> str:
     )
 
     return token
+
+# Change the current user's password
+def change_user_password(
+    db: Session,
+    user: User,
+    current_password: str,
+    new_password: str
+):
+    if not verify_password(current_password, user.hashed_password):
+        return False
+
+    if current_password == new_password:
+        raise ValueError("New password must be different")
+
+    user.hashed_password = hash_password(new_password)
+
+    db.commit()
+    db.refresh(user)
+
+    return True

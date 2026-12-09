@@ -63,14 +63,11 @@ def get_server_ip(client_ip):
 
 # Health check endpoint
 @app.get("/health")
+@app.get("/api/v1/health")
 def health_check():
 
     hostname = socket.gethostname()
-
-    try:
-        server_ip = socket.gethostbyname(hostname)
-    except OSError:
-        server_ip = "Unavailable"
+    server_ip = settings.SERVER_IP
 
     database_connected = False
 

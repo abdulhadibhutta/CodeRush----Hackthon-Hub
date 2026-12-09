@@ -25,3 +25,9 @@ class UserResponse(BaseModel):
     is_active: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+# Schema for changing password
+class ChangePassword(BaseModel):
+
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)

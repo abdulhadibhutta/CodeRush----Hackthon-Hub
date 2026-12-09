@@ -4,11 +4,19 @@ from sqlalchemy.orm import Session
 from app.core.security import get_current_user
 from app.core.config import settings
 from app.db.database import get_db
-from app.schemas.auth import UserRegister, UserLogin, UserResponse
+from app.models.user import User
+from app.schemas.auth import (
+    UserRegister,
+    UserLogin,
+    UserResponse,
+    ChangePassword
+)
+
 from app.services.auth import (
     register_user,
     authenticate_user,
-    create_access_token
+    create_access_token,
+    change_user_password
 )
 
 
@@ -73,8 +81,8 @@ def login(
         key="access_token",
         value=access_token,
         httponly=True,
-        secure=not settings.DEBUG,
-        samesite="lax",
+        secure=settings.COOKIE_SECURE,
+        samesite="strict",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
     )
 
@@ -96,8 +104,8 @@ def logout(response: Response):
     response.delete_cookie(
         key="access_token",
         httponly=True,
-        secure=not settings.DEBUG,
-        samesite="lax"
+        secure=settings.COOKIE_SECURE,
+        samesite="strict"
     )
 
     return {
@@ -108,3 +116,32 @@ def logout(response: Response):
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user=Depends(get_current_user)):
     return current_user
+
+# Change the current user's password
+@router.post("/change-password")
+def change_password(
+    data: ChangePassword,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    try:
+        success = change_user_password(
+            db,
+            current_user,
+            data.current_password,
+            data.new_password
+        )
+
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Incorrect current password"
+            )
+
+        return {"message": "Password changed successfully"}
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error)
+        )
