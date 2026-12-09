@@ -1,7 +1,7 @@
-
 import socket
+import ipaddress
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -10,6 +10,7 @@ from app.models import User, Contest
 from app.api.auth import router as auth_router
 from app.api.contests import router as contests_router
 from app.api.registrations import router as registrations_router
+
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -25,6 +26,22 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(contests_router)
 app.include_router(registrations_router)
+
+
+# Get server IP address for the incoming client connection
+def get_server_ip(client_ip):
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect((client_ip, 1))
+            return sock.getsockname()[0]
+
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:
+            return "Unavailable"
+
 
 # Health check endpoint
 @app.get("/health")
@@ -53,4 +70,40 @@ def health_check():
         "ip_address": server_ip,
         "database_connected": database_connected,
         "status": "healthy" if database_connected else "degraded"
+    }
+
+
+# Identify client and server connection
+@app.get("/api/v1/whoami")
+def whoami(request: Request):
+
+    if request.client is None:
+        client_ip = "Unavailable"
+    else:
+        client_ip = request.client.host
+
+    if client_ip == "Unavailable":
+        server_ip = "Unavailable"
+        connection_type = "UNKNOWN"
+
+    else:
+        server_ip = get_server_ip(client_ip)
+
+        try:
+            client_address = ipaddress.ip_address(client_ip)
+
+            is_local = (
+                client_address.is_loopback
+                or client_ip == server_ip
+            )
+
+            connection_type = "LOCAL" if is_local else "REMOTE"
+
+        except ValueError:
+            connection_type = "UNKNOWN"
+
+    return {
+        "client_ip": client_ip,
+        "server_ip": server_ip,
+        "connection_type": connection_type
     }
